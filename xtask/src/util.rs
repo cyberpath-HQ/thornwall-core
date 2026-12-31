@@ -38,12 +38,7 @@ pub fn workspace_root() -> Result<PathBuf, DynError> {
 /// canonicalized.
 fn allowed_roots() -> Result<Vec<PathBuf>, DynError> {
     let workspace = workspace_root()?.canonicalize()?;
-    let test_base = std::env::temp_dir().join("thornwall-xtask-tests");
-    let mut roots = vec![workspace];
-    if test_base.exists() {
-        roots.push(test_base.canonicalize()?);
-    }
-    Ok(roots)
+    Ok(vec![workspace])
 }
 
 /// Validates that a path resolves below a trusted root directory.
@@ -142,7 +137,7 @@ pub fn walk_files(root: &Path, skip_dirs: &[&str]) -> Result<Vec<PathBuf>, DynEr
 /// Test-only helpers for creating isolated fixture directories.
 #[cfg(test)]
 pub mod test_support {
-    use super::DynError;
+    use super::{DynError, workspace_root};
     use std::fs;
     use std::path::{Component, Path, PathBuf};
     use std::sync::atomic::{AtomicU64, Ordering};
@@ -205,7 +200,7 @@ pub mod test_support {
         /// Returns an error when the directory cannot be created.
         pub fn new(label: &str) -> Result<Self, DynError> {
             let label = safe_label(label)?;
-            let base = std::env::temp_dir().join("thornwall-xtask-tests");
+            let base = workspace_root()?.join("target").join("xtask-tests");
             fs::create_dir_all(&base)?;
             let base = base.canonicalize()?;
             let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
