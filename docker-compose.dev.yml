@@ -1,0 +1,103 @@
+# Local development containers for Thornwall Core.
+# All ports bind to 127.0.0.1 only. Images are pinned by tag and digest.
+# Uses the filesystem fast profile for unit tests and Garage or RustFS for S3
+# integration tests.
+name: thornwall-core-dev
+
+services:
+  postgres:
+    profiles: ["full"]
+    image: postgres:19.0-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
+    environment:
+      POSTGRES_USER: thornwall
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env or run cargo xtask ci --full}
+      POSTGRES_DB: thornwall
+    ports:
+      - "127.0.0.1:15432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U thornwall -d thornwall"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+    restart: "no"
+
+  garage:
+    profiles: ["full"]
+    image: dxflrs/garage:v2.6.0@sha256:4b5a318fc9fe2fbec5d3af590eeafe05d83492e6411266fa0b9e215c20264013
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?set GARAGE_RPC_SECRET in .env or run cargo xtask ci --full}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?set GARAGE_ADMIN_TOKEN in .env or run cargo xtask ci --full}
+    configs:
+      - source: garage_config
+        target: /etc/garage.toml
+    ports:
+      - "127.0.0.1:13900:3900"
+      - "127.0.0.1:13901:3901"
+      - "127.0.0.1:13902:3902"
+      - "127.0.0.1:13903:3903"
+    volumes:
+      - garage_data:/var/lib/garage/data
+      - garage_meta:/var/lib/garage/meta
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    restart: "no"
+
+  rustfs:
+    profiles: ["full"]
+    image: rustfs/rustfs:1.1.0@sha256:2b7ab5b97481d4670de29826b09999ec809ad94e1825cec39642023477742620
+    environment:
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:?set RUSTFS_ACCESS_KEY in .env or run cargo xtask ci --full}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?set RUSTFS_SECRET_KEY in .env or run cargo xtask ci --full}
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: 0.0.0.0:9000
+      RUSTFS_CONSOLE_ENABLE: "false"
+    ports:
+      - "127.0.0.1:19000:9000"
+    volumes:
+      - rustfs_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/health || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    restart: "no"
+
+configs:
+  garage_config:
+    content: |
+      metadata_dir = "/var/lib/garage/meta"
+      data_dir = "/var/lib/garage/data"
+      db_engine = "lmdb"
+      replication_factor = 1
+      rpc_bind_addr = "[::]:3901"
+      rpc_public_addr = "127.0.0.1:3901"
+      rpc_secret = "${GARAGE_RPC_SECRET:?set GARAGE_RPC_SECRET in .env or run cargo xtask ci --full}"
+
+      [s3_api]
+      s3_region = "garage"
+      api_bind_addr = "[::]:3900"
+      root_domain = ".s3.garage.localhost"
+
+      [s3_web]
+      bind_addr = "[::]:3902"
+      root_domain = ".web.garage.localhost"
+      index = "index.html"
+
+      [admin]
+      api_bind_addr = "[::]:3903"
+      admin_token = "${GARAGE_ADMIN_TOKEN:?set GARAGE_ADMIN_TOKEN in .env or run cargo xtask ci --full}"
+      metrics_token = "${GARAGE_ADMIN_TOKEN:?set GARAGE_ADMIN_TOKEN in .env or run cargo xtask ci --full}"
+
+volumes:
+  postgres_data:
+  garage_data:
+  garage_meta:
+  rustfs_data:

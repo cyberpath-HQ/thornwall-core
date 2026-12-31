@@ -1,0 +1,65 @@
+# Cargo configuration for the Thornwall Core workspace.
+# Target-specific flags follow docs/spec/rust-optimizations.md.
+[alias]
+xtask = "run --package xtask --"
+
+[build]
+rustflags = [
+    "-C", "embed-bitcode=yes",
+    "-Z", "threads=8",
+]
+
+[target.'cfg(all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"))']
+rustflags = [
+    "-C", "embed-bitcode=yes",
+    "-C", "target-cpu=x86-64-v3",
+    "-C", "link-args=-Wl,-O1",
+    "-C", "link-arg=-Wl,--gc-sections",
+    "-C", "link-arg=-Wl,-z,relro,-z,now",
+    "-Z", "cf-protection=full",
+    "-Z", "threads=8",
+]
+
+[target.'cfg(all(target_os = "linux", target_arch = "x86_64", target_env = "musl"))']
+rustflags = [
+    "-C", "embed-bitcode=yes",
+    "-C", "target-cpu=x86-64-v3",
+    "-C", "target-feature=+crt-static",
+    "-C", "link-args=-Wl,-O1",
+    "-C", "link-arg=-Wl,--gc-sections",
+    "-C", "link-arg=-Wl,-z,relro,-z,now",
+    "-Z", "threads=8",
+]
+
+[target.'cfg(all(target_os = "linux", target_arch = "aarch64"))']
+rustflags = [
+    "-C", "embed-bitcode=yes",
+    "-C", "link-args=-Wl,-O1",
+    "-C", "link-arg=-Wl,--gc-sections",
+    "-C", "link-arg=-Wl,-z,relro,-z,now",
+    "-Z", "branch-protection=bti,pac-ret",
+    "-Z", "threads=8",
+]
+
+[target.'cfg(all(target_os = "macos", target_arch = "aarch64"))']
+rustflags = [
+    "-C", "embed-bitcode=yes",
+    "-C", "target-cpu=apple-m1",
+    "-C", "link-arg=-Wl,-dead_strip",
+    "-Z", "threads=8",
+]
+
+[target.'cfg(all(target_os = "windows", target_arch = "x86_64", target_env = "msvc"))']
+rustflags = [
+    "-C", "embed-bitcode=yes",
+    "-C", "target-cpu=x86-64-v3",
+    "-C", "control-flow-guard=yes",
+    "-Z", "threads=8",
+]
+
+[target.'cfg(all(target_arch = "x86", target_pointer_width = "32"))']
+rustflags = [
+    "-C", "embed-bitcode=yes",
+    "-C", "target-feature=+sse2",
+    "-Z", "threads=8",
+]

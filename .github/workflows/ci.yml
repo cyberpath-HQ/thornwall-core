@@ -1,0 +1,235 @@
+name: CI
+
+# Set the repository variable CI_RUNNER to a self-hosted runner label (for
+# example [self-hosted, linux, x64]) to prefer self-hosted runners. When the
+# variable is unset the workflows fall back to GitHub-hosted ubuntu-latest.
+# The same fallback pattern is used by cla.yml and release.yml.
+
+on:
+  push:
+    branches:
+      - 'alpha-*.x'
+      - 'beta-*.x'
+      - '[0-9]*.x'
+  pull_request:
+    branches:
+      - 'alpha-*.x'
+      - 'beta-*.x'
+      - '[0-9]*.x'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI_RUNNER: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+
+jobs:
+  build:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show pinned toolchain
+        run: rustup show
+      - name: Build workspace
+        run: cargo build --workspace --all-targets --locked
+
+  test:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show pinned toolchain
+        run: rustup show
+      - name: Run workspace tests
+        run: cargo test --workspace --locked
+
+  clippy:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show pinned toolchain
+        run: rustup show
+      - name: Run clippy with warnings denied
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  fmt:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show pinned toolchain
+        run: rustup show
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+  lint-sync:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show pinned toolchain
+        run: rustup show
+      - name: Verify canonical clippy table and crate lint inheritance
+        run: cargo xtask lint-sync
+
+  check-toolchain:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show pinned toolchain
+        run: rustup show
+      - name: Verify pinned nightly toolchain and build profiles
+        run: cargo xtask check-toolchain
+
+  check-policy:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show pinned toolchain
+        run: rustup show
+      - name: Scan for forbidden cfg feature attributes and unsafe code
+        run: cargo xtask check-policy
+
+  license-check:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show pinned toolchain
+        run: rustup show
+      - name: Verify SPDX headers and license matrix
+        run: cargo xtask license-check
+
+  lint-dash:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show pinned toolchain
+        run: rustup show
+      - name: Reject Unicode dashes
+        run: cargo xtask lint-dash
+
+  branch-check:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate branch name
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          scripts/validate-branches "$BRANCH"
+          cargo xtask branch-check --branch "$BRANCH"
+
+  bump-check:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Show pinned toolchain
+        run: rustup show
+      - name: Validate version manifest and changelog bumps
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -n "$BASE_SHA" ]; then
+            cargo xtask bump-check --base "$BASE_SHA"
+          else
+            cargo xtask bump-check
+          fi
+
+  deny:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check
+
+  secret-scan:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Run pinned gitleaks CLI
+        run: |
+          curl -sSfL -o /tmp/gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  /tmp/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          /tmp/gitleaks git --no-banner --redact --exit-code 1 .
+
+  java-scan:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Self-test Java scanner
+        run: scripts/java-scan --self-test
+      - name: Scan repository for Java and JVM artifacts
+        run: scripts/java-scan
+
+  web-ui:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+      - name: Install web-ui dependencies
+        working-directory: web-ui
+        run: bun install --frozen-lockfile
+      - name: Typecheck web-ui
+        working-directory: web-ui
+        run: bun run typecheck
+      - name: Build web-ui
+        working-directory: web-ui
+        run: bun run build
+      - name: Test web-ui
+        working-directory: web-ui
+        run: bun run test
+
+  summary:
+    if: always()
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    needs:
+      - build
+      - test
+      - clippy
+      - fmt
+      - lint-sync
+      - check-toolchain
+      - check-policy
+      - license-check
+      - lint-dash
+      - branch-check
+      - bump-check
+      - deny
+      - secret-scan
+      - java-scan
+      - web-ui
+    steps:
+      - name: Summarize gate results
+        env:
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: |
+          if [[ "$FAILED" == "true" ]]; then
+            echo "One or more baseline gates failed."
+            exit 1
+          fi
+          echo "All baseline gates passed."

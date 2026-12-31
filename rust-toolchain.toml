@@ -1,0 +1,7 @@
+# Pinned toolchain for every Rust build, CI job and release.
+# The rustup channel nightly-2026-12-31 carries the exact compiler version
+# 1.103.0-nightly (528ecff3e 2026-12-30) for reproducible builds.
+[toolchain]
+channel = "nightly-2026-12-31"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

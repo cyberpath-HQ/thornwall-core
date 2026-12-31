@@ -1,0 +1,40 @@
+name: CLA
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  cla:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    steps:
+      - name: Check CLA acceptance
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          ASSOCIATION: ${{ github.event.pull_request.author_association }}
+          LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [[ "$ASSOCIATION" == "MEMBER" || "$ASSOCIATION" == "OWNER" || "$ASSOCIATION" == "COLLABORATOR" ]]; then
+            echo "Internal contributor association $ASSOCIATION is covered by CLA records."
+            exit 0
+          fi
+          if printf '%s' "$LABELS" | grep -q '"cla-signed"'; then
+            echo "Pull request carries the cla-signed label."
+            exit 0
+          fi
+          curl -fsSL "https://raw.githubusercontent.com/$REPO/$BASE_SHA/CLA/signatures.json" -o "$RUNNER_TEMP/signatures.json"
+          if jq -e --arg author "$AUTHOR" '.signatures[] | select(.github_login == $author)' "$RUNNER_TEMP/signatures.json" > /dev/null; then
+            echo "External contributor $AUTHOR is listed in CLA/signatures.json."
+            exit 0
+          fi
+          echo "External contributor $AUTHOR has not accepted the CLA." >&2
+          echo "Add a signature entry to CLA/signatures.json or request the cla-signed label." >&2
+          exit 1

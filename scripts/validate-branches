@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Validate a Thornwall release-line branch name.
+set -euo pipefail
+
+usage() {
+    echo "usage: $0 [branch-name]" >&2
+    echo "  With no argument, GITHUB_HEAD_REF, GITHUB_REF_NAME or the current git branch is used." >&2
+}
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+    usage
+    exit 0
+fi
+
+if [[ $# -gt 1 ]]; then
+    usage
+    exit 2
+fi
+
+branch="${1:-}"
+if [[ -z "$branch" ]]; then
+    branch="${GITHUB_HEAD_REF:-}"
+fi
+if [[ -z "$branch" ]]; then
+    branch="${GITHUB_REF_NAME:-}"
+fi
+if [[ -z "$branch" ]]; then
+    branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+fi
+
+if [[ -z "$branch" || "$branch" == "HEAD" ]]; then
+    echo "validate-branches: unable to determine branch name" >&2
+    exit 2
+fi
+
+if [[ "$branch" == "main" || "$branch" == "master" ]]; then
+    echo "validate-branches: branch '$branch' is forbidden; use alpha-<major>.x, beta-<major>.x or <major>.x" >&2
+    exit 1
+fi
+
+if [[ "$branch" =~ ^((alpha|beta)-)?(0|[1-9][0-9]*)\.x$ ]]; then
+    echo "validate-branches: ok ($branch)"
+    exit 0
+fi
+
+echo "validate-branches: invalid branch '$branch'; only alpha-<major>.x, beta-<major>.x and <major>.x are allowed" >&2
+exit 1

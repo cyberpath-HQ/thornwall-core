@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Elastic-2.0
+node_modules/
+dist/
+coverage/
+.vite/
+playwright-report/
+test-results/

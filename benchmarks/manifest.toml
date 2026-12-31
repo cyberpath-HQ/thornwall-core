@@ -1,0 +1,39 @@
+# Benchmark, load and resource isolation manifest.
+schema = 1
+
+[repository]
+name = "thornwall-core"
+public = true
+java_free = true
+runtime = "rust"
+
+[harness]
+microbenchmarks = "cargo bench with Criterion (pending benchmarked paths; no external criterion dependency at bootstrap)"
+load_tests = "in-repo Rust harness (planned)"
+external_load_generators = []
+report_schema = "benchmarks/baselines/schema.json"
+raw_output = "target/criterion"
+
+[storage_matrix]
+fast = "filesystem"
+s3_integration = ["garage", "rustfs"]
+contract_tests = ["garage", "rustfs"]
+forbidden = ["minio", "java-emulators"]
+
+[profiles]
+server_reference = "benchmarks/profiles/server-reference.toml"
+agent_endpoint = "benchmarks/profiles/agent-endpoint.toml"
+agent_micro_beacon = "benchmarks/profiles/agent-micro-beacon.toml"
+storage_fast_filesystem = "benchmarks/profiles/storage-fast-filesystem.toml"
+isolation_levels_percent = [50, 100, 150, 200, 250, 300]
+
+[exclusions]
+# Legacy targets where Criterion cannot run are excluded and recorded here.
+legacy_windows_xp = "agents/agent-sys-legacy: Windows XP 32-bit Rust9x toolchain, no Criterion runtime"
+mcu_firmware = "agents/ot-micro-beacon: no_std MCU firmware target, no Criterion runtime"
+
+[components]
+# No benchmarked paths exist in the bootstrap skeleton.
+# Every std crate added later must register Criterion benchmarks and
+# performance paths here with its baseline and public report links.
+registered = []

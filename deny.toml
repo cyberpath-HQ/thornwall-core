@@ -1,0 +1,54 @@
+# cargo-deny policy for Thornwall Core.
+# Denies OpenSSL and Java bridges, restricts licenses to permissive ones,
+# rejects unknown registries and enables advisory and source checks.
+
+[graph]
+all-features = false
+no-default-features = true
+
+[advisories]
+version = 2
+yanked = "deny"
+ignore = []
+
+[licenses]
+version = 2
+confidence-threshold = 0.8
+unused-allowed-license = "allow"
+# Elastic-2.0 is required by this repository's own modules/, server/ and
+# web-ui/ crates; third-party dependencies remain permissive only.
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "CC0-1.0",
+    "CDLA-Permissive-2.0",
+    "Elastic-2.0",
+    "ISC",
+    "MIT",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "Unlicense",
+    "Zlib",
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+highlight = "all"
+deny = [
+    { crate = "openssl-sys", reason = "OpenSSL is forbidden; use aws-lc-rs or RustCrypto" },
+    { crate = "openssl", reason = "OpenSSL bindings are forbidden; no OpenSSL or SChannel transport" },
+    { crate = "jni", reason = "Java bridges are forbidden; no JVM or JNI in any component or tool" },
+    { crate = "j4rs", reason = "Java bridges are forbidden; no JVM or JNI in any component or tool" },
+    { crate = "jni-sys", reason = "Java bridges are forbidden; no JVM or JNI in any component or tool" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

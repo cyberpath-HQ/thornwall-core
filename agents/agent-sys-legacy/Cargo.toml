@@ -1,0 +1,20 @@
+[package]
+name = "agent-sys-legacy"
+description = "Legacy platform system integration layer and edge-agent-legacy binary."
+license = "Apache-2.0"
+readme = "README.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "edge-agent-legacy"
+path = "src/bin/edge-agent-legacy.rs"

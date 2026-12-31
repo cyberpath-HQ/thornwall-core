@@ -1,0 +1,49 @@
+# Cgroup v2 resource profile: server-reference
+# Reference server component cgroup limits for local load and isolate tests.
+schema = 1
+id = "server-reference"
+cgroup_version = 2
+memory_mib = 4096
+cpu_quota_percent = 400
+disk_mib = 20480
+notes = [
+  "No named third-party server SKU is referenced by this profile.",
+  "Measured baselines are versioned separately in benchmarks/baselines.",
+]
+
+# Isolation levels scale the declared limits from 50% to 300%.
+[[isolation]]
+level_percent = 50
+memory_mib = 2048
+cpu_quota_percent = 200
+disk_mib = 10240
+
+[[isolation]]
+level_percent = 100
+memory_mib = 4096
+cpu_quota_percent = 400
+disk_mib = 20480
+
+[[isolation]]
+level_percent = 150
+memory_mib = 6144
+cpu_quota_percent = 600
+disk_mib = 30720
+
+[[isolation]]
+level_percent = 200
+memory_mib = 8192
+cpu_quota_percent = 800
+disk_mib = 40960
+
+[[isolation]]
+level_percent = 250
+memory_mib = 10240
+cpu_quota_percent = 1000
+disk_mib = 51200
+
+[[isolation]]
+level_percent = 300
+memory_mib = 12288
+cpu_quota_percent = 1200
+disk_mib = 61440

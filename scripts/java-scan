@@ -1,0 +1,148 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Scan a tree and its archives for Java/JVM, Maven/Gradle components.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DEFAULT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+usage() {
+    echo "usage: $0 [--self-test] [root]" >&2
+    echo "  Fails when Java, JVM, .jar, .class, JRE/JDK, Maven or Gradle artifacts are found." >&2
+    echo "  Documentation prose is excluded; build images, workflows, artifacts and archives are inspected." >&2
+}
+
+forbidden_name() {
+    local base
+    base="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
+    case "$base" in
+        java|javac|jshell|jre|jdk|jar|mvn|mvnw|mvnw.cmd|gradle|gradlew|gradlew.bat|pom.xml|build.gradle|build.gradle.kts|gradle.properties|settings.gradle|settings.gradle.kts|gradle-wrapper.jar)
+            return 0
+            ;;
+        *.java|*.jar|*.class|*.jmod|*.war|*.ear)
+            return 0
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+}
+
+scan_tree() {
+    local root="$1"
+    local failures=0
+    local file
+    local rel
+    local base
+    while IFS= read -r -d '' file; do
+        rel="${file#"$root"/}"
+        base="$(basename "$file")"
+        if [[ "$rel" == "scripts/java-scan" ]]; then
+            continue
+        fi
+        case "$rel" in
+            docs/*|*.md|LICENSE*|LICENSES/*|CHANGELOG.md|AGENTS.md)
+                continue
+                ;;
+        esac
+        if forbidden_name "$base"; then
+            echo "java-scan: forbidden artifact: $rel" >&2
+            failures=$((failures + 1))
+            continue
+        fi
+        case "$base" in
+            Dockerfile|Dockerfile.*|*.dockerfile|docker-compose*.yml|docker-compose*.yaml)
+                if grep -Eiq '(openjdk|eclipse-temurin|temurin|amazoncorretto|corretto|zulu|semeru|liberica|sapmachine|maven|gradle|jboss|wildfly|tomcat|mvnw|gradlew)' "$file"; then
+                    echo "java-scan: forbidden Java/Maven/Gradle reference in $rel" >&2
+                    failures=$((failures + 1))
+                fi
+                ;;
+        esac
+        case "$rel" in
+            .github/workflows/*.yml|.github/workflows/*.yaml)
+                if grep -Eiq '(actions/setup-java|setup-java|openjdk|eclipse-temurin|temurin|amazoncorretto|zulu|semeru|liberica|sapmachine|maven|gradle|jboss|wildfly|tomcat)' "$file"; then
+                    echo "java-scan: forbidden Java/Maven/Gradle reference in $rel" >&2
+                    failures=$((failures + 1))
+                fi
+                ;;
+        esac
+        case "$base" in
+            *.zip|*.jar|*.war|*.ear)
+                local listing
+                if ! command -v unzip >/dev/null 2>&1; then
+                    echo "java-scan: unzip is required to inspect archive $rel" >&2
+                    failures=$((failures + 1))
+                    continue
+                fi
+                if ! listing="$(unzip -Z1 "$file" 2>/dev/null)"; then
+                    echo "java-scan: unreadable archive: $rel" >&2
+                    failures=$((failures + 1))
+                    continue
+                fi
+                if printf '%s\n' "$listing" | grep -Eiq '(^|/)(java|javac|jre|jdk|mvn|gradle)(/|$)|\.(class|jar|java|war|ear)$|pom\.xml$|build\.gradle(\.kts)?$'; then
+                    echo "java-scan: forbidden Java component inside archive $rel" >&2
+                    failures=$((failures + 1))
+                fi
+                ;;
+        esac
+    done < <(find "$root" \( -name .git -o -name target -o -name node_modules -o -name dist \) -prune -o -type f -print0)
+    return "$failures"
+}
+
+self_test() {
+    local tmp
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' RETURN
+    mkdir -p "$tmp/clean/src"
+    printf 'clean text\n' > "$tmp/clean/src/lib.rs"
+    if ! "$0" "$tmp/clean" >/dev/null 2>&1; then
+        echo "java-scan self-test: clean fixture failed" >&2
+        return 1
+    fi
+    mkdir -p "$tmp/dirty"
+    : > "$tmp/dirty/Example.java"
+    if "$0" "$tmp/dirty" >/dev/null 2>&1; then
+        echo "java-scan self-test: .java fixture was not rejected" >&2
+        return 1
+    fi
+    mkdir -p "$tmp/archive"
+    if command -v zip >/dev/null 2>&1; then
+        local inner="$tmp/inner"
+        mkdir -p "$inner"
+        : > "$inner/Main.class"
+        (cd "$inner" && zip -q "$tmp/archive/bundle.zip" Main.class)
+        if "$0" "$tmp/archive" >/dev/null 2>&1; then
+            echo "java-scan self-test: archive fixture was not rejected" >&2
+            return 1
+        fi
+    fi
+    echo "java-scan self-test: ok"
+}
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+    usage
+    exit 0
+fi
+if [[ "${1:-}" == "--self-test" ]]; then
+    self_test
+    exit $?
+fi
+
+ROOT="${1:-$DEFAULT_ROOT}"
+if [[ ! -d "$ROOT" ]]; then
+    echo "java-scan: root directory not found: $ROOT" >&2
+    exit 2
+fi
+
+failures=0
+if scan_tree "$ROOT"; then
+    failures=0
+else
+    failures=$?
+fi
+
+if [[ "$failures" -gt 0 ]]; then
+    echo "java-scan: $failures forbidden Java/JVM/Maven/Gradle finding(s)" >&2
+    exit 1
+fi
+echo "java-scan: ok (no Java/JVM/Maven/Gradle artifacts found)"

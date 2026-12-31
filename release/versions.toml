@@ -1,0 +1,67 @@
+# Thornwall Core release component manifest.
+# Bump-only SemVer release manifest with monotonically increasing counters.
+version = 1
+
+[[component]]
+id = "thornwall-node-oss"
+path = "server/node"
+kind = "server"
+version = "0.1.0"
+changelog = "CHANGELOG.md"
+tag_prefix = "alpha"
+
+[[component]]
+id = "edge-agent"
+path = "agents/agent-core"
+kind = "agent"
+version = "0.1.0"
+changelog = "CHANGELOG.md"
+tag_prefix = "alpha"
+
+[[component]]
+id = "edge-agent-legacy"
+path = "agents/agent-sys-legacy"
+kind = "agent"
+version = "0.1.0"
+changelog = "CHANGELOG.md"
+tag_prefix = "alpha"
+
+[[component]]
+id = "ot-edge-relay"
+path = "agents/ot-protocol-engine"
+kind = "agent"
+version = "0.1.0"
+changelog = "CHANGELOG.md"
+tag_prefix = "alpha"
+
+[[component]]
+id = "thornwall-verify"
+path = "libs/pqc-crypto"
+kind = "cli"
+version = "0.1.0"
+changelog = "CHANGELOG.md"
+tag_prefix = "alpha"
+
+[[component]]
+id = "infra-operator"
+path = "server/infra-operator"
+kind = "cli"
+version = "0.1.0"
+changelog = "CHANGELOG.md"
+tag_prefix = "alpha"
+
+[[component]]
+id = "quic-lb"
+path = "server/quic-lb"
+kind = "server"
+version = "0.1.0"
+changelog = "CHANGELOG.md"
+tag_prefix = "alpha"
+
+[generators]
+# Placeholder for module entry generation; module manifests are populated by
+# their owning work packages and the marketplace packaging work.
+module_kind = "wasm-module"
+module_path_glob = "plugins/*"
+native_module_kind = "native-module"
+native_module_path_glob = "modules/*"

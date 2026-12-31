@@ -1,0 +1,20 @@
+[package]
+name = "pqc-crypto"
+description = "Post-quantum cryptographic primitives and verification utilities."
+license = "Apache-2.0"
+readme = "README.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "thornwall-verify"
+path = "src/bin/thornwall-verify.rs"

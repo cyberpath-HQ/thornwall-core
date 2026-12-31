@@ -1,0 +1,10 @@
+# Storage test profile for the fast filesystem backend.
+schema = 1
+id = "storage-fast-filesystem"
+backend = "filesystem"
+container_required = false
+java_free = true
+notes = [
+  "Used by cargo xtask ci --fast and unit tests without containers.",
+  "Garage and RustFS containers cover S3 integration and contract tests.",
+]

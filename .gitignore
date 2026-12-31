@@ -1,0 +1,23 @@
+# Rust build output and Criterion raw data
+/target/
+**/target/
+**/*.rs.bk
+
+# Frontend build output and dependencies
+/web-ui/node_modules/
+/web-ui/dist/
+/web-ui/coverage/
+/web-ui/playwright-report/
+/web-ui/test-results/
+**/node_modules/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Editor and OS noise
+.DS_Store
+.idea/
+.vscode/
+*.swp
