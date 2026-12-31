@@ -1,40 +1,40 @@
 name: CLA
 
+# CLA Assistant workflow. Runs against the trusted base branch on
+# pull_request_target so forks cannot modify workflow code or receive secrets;
+# contributors sign by commenting the exact phrase on the pull request.
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+  pull_request_target:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+  issue_comment:
+    types: [created]
 
 permissions:
+  actions: write
   contents: read
-  pull-requests: read
+  issues: write
+  pull-requests: write
+  statuses: write
 
 jobs:
   cla:
+    name: CLA Assistant
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
-      - name: Check CLA acceptance
+      - name: Checkout trusted base branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+      - name: Enforce CLA
         env:
-          AUTHOR: ${{ github.event.pull_request.user.login }}
-          ASSOCIATION: ${{ github.event.pull_request.author_association }}
-          LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          if [[ "$ASSOCIATION" == "MEMBER" || "$ASSOCIATION" == "OWNER" || "$ASSOCIATION" == "COLLABORATOR" ]]; then
-            echo "Internal contributor association $ASSOCIATION is covered by CLA records."
-            exit 0
-          fi
-          if printf '%s' "$LABELS" | grep -q '"cla-signed"'; then
-            echo "Pull request carries the cla-signed label."
-            exit 0
-          fi
-          curl -fsSL "https://raw.githubusercontent.com/$REPO/$BASE_SHA/CLA/signatures.json" -o "$RUNNER_TEMP/signatures.json"
-          if jq -e --arg author "$AUTHOR" '.signatures[] | select(.github_login == $author)' "$RUNNER_TEMP/signatures.json" > /dev/null; then
-            echo "External contributor $AUTHOR is listed in CLA/signatures.json."
-            exit 0
-          fi
-          echo "External contributor $AUTHOR has not accepted the CLA." >&2
-          echo "Add a signature entry to CLA/signatures.json or request the cla-signed label." >&2
-          exit 1
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_PATH: ${{ github.event_path }}
+          REPOSITORY: ${{ github.repository }}
+        run: bun run scripts/cla.ts

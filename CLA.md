@@ -1,6 +1,6 @@
 # CyberPath Contributor License Agreement
 
-Thank you for contributing to Thornwall Core. This Contributor License
+Thank you for contributing to Thornwall. This Contributor License
 Agreement (CLA) is adapted for CyberPath from the Apache Software Foundation
 Individual Contributor License Agreement. It protects CyberPath, contributors
 and users by clarifying the license granted with each contribution.
@@ -22,8 +22,8 @@ and interest in your contributions.
    royalty-free, irrevocable copyright license to reproduce, prepare
    derivative works of, publicly display, publicly perform, sublicense and
    distribute your contributions and derivative works under the licenses that
-   apply to the files they touch (Apache-2.0 or Elastic-2.0 as defined in
-   LICENSE-MATRIX.md), and under other license terms chosen by CyberPath for
+   apply to the files they touch, as defined by the repository LICENSE files
+   and license matrix, and under other license terms chosen by CyberPath for
    the repository as a whole.
 3. Grant of patent license. You grant CyberPath and recipients of software
    distributed by CyberPath a perpetual, worldwide, non-exclusive, no-charge,
@@ -54,15 +54,18 @@ and interest in your contributions.
 ## Automated signature
 
 The CLA is active from the first commit. Internal CyberPath organization
-members are covered by their corporate records. External contributors satisfy
-the automated check in one of two ways:
+members and allowlisted bots are covered automatically. External contributors
+sign the CLA through the CLA Assistant workflow:
 
-- open a pull request that adds an entry for their GitHub login to
-  `CLA/signatures.json`; or
-- after reviewing and accepting this document, ask a maintainer to apply the
-  `cla-signed` label to the pull request.
+- open a pull request; the CLA Assistant bot comments with the instructions;
+- read this document and post a pull request comment containing exactly:
+  `I have read the CLA Document and I hereby sign the CLA`;
+- the bot records the signature and re-runs the CLA check automatically;
+- comment `recheck` on the pull request to re-run the CLA check at any time;
+- maintainers may apply the `cla-signed` label to a pull request after
+  verifying CLA acceptance by other means.
 
-The CI workflow `.github/workflows/cla.yml` blocks external pull requests that
-have neither a recorded signature nor the `cla-signed` label. Signing is
-recorded in `CLA/signatures.json` as an entry with `github_login`, `name` and
-`signed_at` fields. Do not modify an existing signature entry.
+Recorded signatures are stored in the repository GitHub issue titled
+`CLA signatures` as a structured JSON registry. A manual entry in
+`CLA/signatures.json` is also accepted. Do not modify existing signature
+entries.
